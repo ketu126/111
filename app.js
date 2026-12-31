@@ -58,8 +58,27 @@ $('#theme').onclick=()=>{
   save('light',light);
 };
 
-// Crop the original sprite in the SVG viewport and share the contour with the comparison.
+// Reuse the same path for the original photo clip and its scale drawing.
+function frontShape(p) {
+  const source=fronts[p.id];
+  if(!source) {
+    const {w,h,points}=shapes[p.image];
+    return {w:p.w,h:p.h,scaleX:p.w/w,scaleY:p.h/h,x:0,y:0,
+      path:contour(points),sticks:stickPositions[p.id]};
+  }
+  const [x,y,w,h]=source.box;
+  const scale=p.w/w;
+  return {w:p.w,h:h*scale,scaleX:scale,scaleY:scale,x,y,path:source.path,sticks:source.sticks};
+}
 function art(pad, index=pad.image) {
+  const source=fronts[pad.id];
+  if(index===pad.image && source?.url) {
+    const [width,height]=source.size;
+    const clip='front'+(++serial);
+    return `<svg class="art" role="img" aria-label="${pad.name} 正视图" viewBox="${source.box.join(' ')}">
+      <defs><clipPath id="${clip}"><path d="${source.path}"/></clipPath></defs>
+      <image width="${width}" height="${height}" clip-path="url(#${clip})" href="${source.url}"/></svg>`;
+  }
   const {file,x,y,w,h,points}=shapes[index];
   const id='shape'+(++serial);
   return `<svg class="art" role="img" aria-label="${pad.name} 正面示意图" viewBox="0 0 ${w} ${h}">
@@ -217,7 +236,7 @@ function showDetail(p) {
     <div class="swatches">${Object.entries(p.colors).map(([color,i])=>`<button data-color="${i}" aria-pressed="${i===p.image}">${color}</button>`).join('')}</div>
     <dl>${specs.map(([name,val])=>`<div><dt>${name}</dt><dd>${val(p)}</dd></div>`).join('')}</dl>
     ${p.reference?`<a class="source" target="_blank" rel="noopener noreferrer" href="${p.reference}">${p.source} ↗</a>`:''}
-    <p class="note">图片为 AI 示意，参数为参考值，非实测数据。</p>
+    <p class="note">${fronts[p.id]?'产品图为 AI 示意，正视轮廓按提供的正视图描绘。':'轮廓来自 AI 示意图。'}参数为参考值，非实测数据。</p>
     ${compareButton(p)}</div>`;
   modal.showModal();
 }
@@ -236,17 +255,17 @@ function contour(points) {
     'Q'+pt+' '+mid(pt,points[(i+1)%points.length])
   ).join('')+'Z';
 }
-function outline(p,i,baseline) {
-  const {w,h,points}=shapes[p.image];
-  const offset=alignment==='bottom'?baseline-p.h:-p.h/2;
-  const markers=stickPositions[p.id].map(([x,y])=>`
-    <g transform="translate(${x*p.w/w} ${y*p.h/h})" stroke="${inks[i]}" fill="none">
+function outline(p,i,baseline,m) {
+  const {w,h,scaleX,scaleY,x,y,path,sticks}=m;
+  const offset=alignment==='bottom'?baseline-h:-h/2;
+  const markers=sticks.map(([cx,cy])=>`
+    <g transform="translate(${(cx-x)*scaleX} ${(cy-y)*scaleY})" stroke="${inks[i]}" fill="none">
       <circle r="7" stroke-width=".5" stroke-dasharray="1.5 1"/>
       <path d="M-2 0H2M0 -2V2" stroke-width=".6"/>
     </g>`).join('');
-  return `<g transform="translate(${-p.w/2} ${offset})">
-    <path class="silhouette" transform="scale(${p.w/w} ${p.h/h})"
-    d="${contour(points)}" stroke="${inks[i]}" fill="${inks[i]}" fill-opacity=".065"
+  return `<g transform="translate(${-w/2} ${offset})">
+    <path class="silhouette" transform="scale(${scaleX} ${scaleY}) translate(${-x} ${-y})"
+    d="${path}" stroke="${inks[i]}" fill="${inks[i]}" fill-opacity=".065"
     stroke-width="2.3" vector-effect="non-scaling-stroke" stroke-linejoin="round"><title>${p.name}</title></path>
     ${showSticks?markers:''}</g>`;
 }
@@ -297,7 +316,7 @@ $('#comparison').addEventListener('change',e=>{
 });
 function graph() {
   const items=current(), front=projection==='front';
-  const models=items.map(p=>front?p:scanFor(p)?.[projection]);
+  const models=items.map(p=>front?frontShape(p):scanFor(p)?.[projection]);
   const ready=models.filter(Boolean);
   if(!ready.length) return `<div class="no-scan">${icon('layers')}<strong>等待 3D 扫描文件</strong>
     <span>图片仅用于正视图</span><button class="primary" data-action="scan-panel">导入扫描文件</button></div>`;
@@ -312,7 +331,7 @@ function graph() {
     ${items.map((p,i)=>{
       const m=models[i];
       const shape=!m?(split?'<text text-anchor="middle" font-size="6" fill="var(--muted)">待导入扫描</text>':''):
-        front?outline(p,i,baseline):`<path class="silhouette" transform="translate(${-m.w/2} ${alignment==='bottom'?baseline-m.h:-m.h/2})"
+        front?outline(p,i,baseline,m):`<path class="silhouette" transform="translate(${-m.w/2} ${alignment==='bottom'?baseline-m.h:-m.h/2})"
         d="${contour(m.points)}" stroke="${inks[i]}" fill="${inks[i]}" fill-opacity=".065"
         stroke-width="2.3" vector-effect="non-scaling-stroke"><title>${p.name}</title></path>`;
       return `<g transform="translate(${split?(i-(items.length-1)/2)*spacing:0} 0)">${shape}</g>`;
@@ -346,7 +365,7 @@ function renderComparison() {
       <div class="legend">${items.map((p,i)=>`<span style="--ink:${inks[i]}">${p.name}
         <button data-remove="${p.id}" aria-label="移除 ${p.name}">${icon('close')}</button></span>`).join('')}
         ${items.length<3?'<a href="#browse" data-action="choose">'+icon('plus')+'添加手柄</a>':''}</div>
-      <p class="note">${projection==='front'?'每格 10 mm · 虚线圆标记摇杆中心。正视轮廓由 AI 示意图按参考宽高缩放，不适用于开模。':'每格 10 mm · 仅显示已导入的扫描轮廓，按文件尺寸投影。下方参数表为型号参考值。'}</p>
+      <p class="note">${projection==='front'?'每格 10 mm · 虚线圆标记摇杆中心。'+(items.every(p=>fronts[p.id])?'轮廓按提供的正视图描绘，以参考宽度等比缩放。':items.some(p=>fronts[p.id])?'正视图描绘与 AI 示意轮廓混合显示。':'轮廓来自 AI 示意图。')+'仅供外形参考。':'每格 10 mm · 仅显示已导入的扫描轮廓，按文件尺寸投影。下方参数表为型号参考值。'}</p>
     </div>
     ${projection!=='front'?scanPanel(items):''}
     <h2 class="spec-title">参数对比</h2>
