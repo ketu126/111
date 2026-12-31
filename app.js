@@ -1,6 +1,9 @@
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const paths = {
+  eye:'M2 12Q12 -4 22 12Q12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  eyeOff:'M3 3l18 18M9 5.8Q16 3 22 12l-3 4M5 8l-3 4q6 9 14 6M10 10a3 3 0 0 0 4 4',
+  target:'M3 8V4h5M16 4h5v4M21 16v4h-5M8 20H3v-4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   pad:'M8 5h8c3 0 4 2 5 6l1 5c.6 3.5-2.4 5-4.5 2.7L15 16H9l-2.5 2.7C4.4 21 1.4 19.5 2 16l1-5C4 7 5 5 8 5ZM6 10.5h4M8 8.5v4M15 12h.2M17.5 9.5h.2',
   layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
   heart:'M20.8 5.9a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 1 0-7.8 7.8l1 1 7.8 7 7.8-7 1-1a5.5 5.5 0 0 0 0-7.8Z',
@@ -200,6 +203,8 @@ function togglePick(id) {
   setTray(page!=='compare'&&!!picks.size);
 }
 function syncPicks() {
+  for(const id of hiddenPads) if(!picks.has(id)) hiddenPads.delete(id);
+  if(!picks.has(focusedPad)) focusedPad=null;
   if(link.searchParams.has('compare')){
     link.searchParams.delete('compare');
     link.hash=location.hash;
@@ -341,6 +346,38 @@ function importMesh(id,file){
 $('#comparison').addEventListener('change',e=>{
   if(e.target.dataset.file) importMesh(e.target.dataset.file,e.target.files[0]);
 });
+// Display-only choices last until the visitor leaves comparison.
+const hiddenPads=new Set();
+let focusedPad=null;
+function updateLayers(){
+  const layers=$$('.graph [data-layer]');
+  const active=layers.find(g=>g.dataset.layer===focusedPad);
+  for(const layer of layers){
+    const id=layer.dataset.layer;
+    layer.classList.toggle('invisible',hiddenPads.has(id));
+    layer.classList.toggle('highlight',layer===active);
+    layer.classList.toggle('muted',!!active && layer!==active);
+  }
+  // Draw the selected curve above overlapping lines without changing its coordinates.
+  const order=[...picks];
+  layers.sort((a,b)=>order.indexOf(a.dataset.layer)-order.indexOf(b.dataset.layer));
+  for(const layer of layers) if(layer!==active) layer.parentNode.append(layer);
+  if(active) active.parentNode.append(active);
+  const restore=$('.graph .restore');
+  if(restore) restore.hidden=layers.some(g=>!hiddenPads.has(g.dataset.layer));
+  for(const row of $$('.legend [data-pad]')){
+    const id=row.dataset.pad;
+    const hidden=hiddenPads.has(id),focused=active?.dataset.layer===id;
+    const visibility=row.querySelector('[data-visibility]');
+    row.classList.toggle('is-hidden',hidden);
+    row.classList.toggle('is-focused',focused);
+    visibility.innerHTML=hidden?icon('eyeOff')+'显示':icon('eye')+'隐藏';
+    visibility.setAttribute('aria-label',(hidden?'显示':'隐藏')+findPad(id).name+'轮廓');
+    const focus=row.querySelector('[data-focus]');
+    focus.setAttribute('aria-pressed',focused);
+    focus.title=focused?'取消聚焦':'聚焦此手柄';
+  }
+}
 function graph() {
   const items=current(), front=projection==='front';
   const models=items.map(p=>front?frontShape(p):scanFor(p)?.[projection]);
@@ -361,13 +398,13 @@ function graph() {
         front?outline(p,i,baseline,m):`<path class="silhouette" transform="translate(${-m.w/2} ${alignment==='bottom'?baseline-m.h:-m.h/2})"
         d="${contour(m.points)}" stroke="${inks[i]}" fill="${inks[i]}" fill-opacity=".065"
         stroke-width="2.3" vector-effect="non-scaling-stroke"><title>${p.name}</title></path>`;
-      return `<g transform="translate(${split?(i-(items.length-1)/2)*spacing:0} 0)">${shape}</g>`;
+      return `<g ${m?'data-layer="'+p.id+'"':''} transform="translate(${split?(i-(items.length-1)/2)*spacing:0} 0)">${shape}</g>`;
     }).join('')}
     <g transform="translate(${-w/2+8} ${half-8})">
       <path d="M0 0v3h10v-3" stroke="var(--muted)" stroke-width=".6" fill="none"/>
       <text x="13" y="4" font-size="4" fill="var(--muted)">10 mm</text>
     </g>
-  </svg></div>`;
+  </svg><button class="restore primary" data-action="restore" hidden>显示全部轮廓</button></div>`;
 }
 function tabs(key,active,options) {
   return `<div class="tabs">${Object.entries(options).map(([id,name])=>`<button data-${key}="${id}" aria-pressed="${id===active}">${name}</button>`).join('')}</div>`;
@@ -391,9 +428,16 @@ function renderComparison() {
         <label class="option" ${canMark?'':'hidden'}><input type="checkbox" id="sticks" ${showSticks?'checked':''}>标记摇杆位置</label>
         ${tabs('align',alignment,{center:'中心对齐',bottom:'底部对齐'})}</div>
       ${graph()}
-      <div class="legend">${items.map((p,i)=>`<span style="--ink:${inks[i]}">${p.name}<small>${viewSource(p)}</small>
-        <button data-remove="${p.id}" aria-label="移除 ${p.name}">${icon('close')}</button></span>`).join('')}
-        ${items.length<3?'<a href="#browse" data-action="choose">'+icon('plus')+'添加手柄</a>':''}</div>
+      <div class="legend">${items.map((p,i)=>{
+        const disabled=projection!=='front'&&!scanFor(p)?'disabled':'';
+        return `<div class="legend-item" data-pad="${p.id}" style="--ink:${inks[i]}">
+          <span>${p.name}<small>${viewSource(p)}</small></span>
+          <button data-remove="${p.id}" aria-label="移除 ${p.name}" title="从对比栏移除">${icon('close')}</button>
+          <button data-visibility="${p.id}" ${disabled}></button>
+          <button data-focus="${p.id}" aria-label="聚焦${p.name}轮廓" ${disabled}>${icon('target')}聚焦</button>
+        </div>`;
+      }).join('')}
+      ${items.length<3?'<a href="#browse" data-action="choose">'+icon('plus')+'添加手柄</a>':''}</div>
       <p class="note">每格 10 mm · ${projection==='front'?'有扫描时使用扫描正投影，缺少扫描时按图片和参考宽度绘制。':'仅显示有扫描数据的型号，按模型尺寸正投影。'}
       ${canMark&&showSticks?'虚线圆标记已知的摇杆中心。':''}</p>
     </div>
@@ -401,12 +445,16 @@ function renderComparison() {
     <h2 class="spec-title">参数对比</h2>
     <div class="table-wrap"><table><thead><tr><th>手柄型号</th>${items.map((p,i)=>`<th style="color:${inks[i]}"><button data-detail="${p.id}">${p.name}</button></th>`).join('')}</tr></thead>
     <tbody>${specs.map(([name,val])=>`<tr><th>${name}</th>${items.map(p=>`<td>${val(p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  updateLayers();
   $('#sticks').onchange=e=>{
     showSticks=e.target.checked;
     $('.graph').outerHTML=graph();
+    updateLayers();
   };
 }
 function route() {
+  hiddenPads.clear();
+  focusedPad=null;
   page=['favorites','compare'].includes(location.hash.slice(1))?location.hash.slice(1):'browse';
   $$('nav a').forEach(link=>{
     if(link.hash==='#'+page) link.setAttribute('aria-current','page');
@@ -426,6 +474,22 @@ document.addEventListener('click',event=>{
   const b=event.target.closest('button,a');
   if(!b) return;
   const d=b.dataset;
+  if(d.visibility){
+    if(hiddenPads.has(d.visibility)) hiddenPads.delete(d.visibility);
+    else hiddenPads.add(d.visibility);
+    if(focusedPad===d.visibility) focusedPad=null;
+    updateLayers();
+  }
+  if(d.focus){
+    hiddenPads.delete(d.focus);
+    focusedPad=focusedPad===d.focus?null:d.focus;
+    updateLayers();
+  }
+  if(d.action==='restore'){
+    hiddenPads.clear();
+    focusedPad=null;
+    updateLayers();
+  }
   if(d.fav) updateFavorite(d.fav);
   if(d.detail) showDetail(findPad(d.detail));
   if(d.color) {
