@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0e11">
+  <title>PadScope · 手柄数据库</title>
+  <link rel="icon" href="assets/logo.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="shapes.js"></script>
+  <script defer src="data.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <a href="#browse" class="logo"><img src="assets/logo.svg" width="40" alt="">PadScope</a>
+    <nav aria-label="主导航">
+      <a href="#browse"><i data-icon="pad"></i>手柄库</a>
+      <a href="#compare"><i data-icon="layers"></i>轮廓对比</a>
+      <a href="#favorites"><i data-icon="heart"></i>我的收藏</a>
+    </nav>
+    <div class="utilities">
+      <button id="theme" aria-label="切换外观"></button>
+      <span class="separator"></span>
+      <button id="toggleTray" class="primary" aria-controls="tray" aria-expanded="false"><i data-icon="compare"></i>对比栏<b>0</b></button>
+    </div>
+  </div></header>
+  <main class="wrap">
+    <section id="library">
+      <div class="toolbar">
+        <div class="title"><h1>手柄数据库</h1><span id="count" aria-live="polite"></span></div>
+        <div class="tools">
+          <label class="search"><i data-icon="search"></i><input id="query" type="search" placeholder="搜索品牌或型号..." aria-label="搜索品牌或型号" autocomplete="off"><kbd>/</kbd></label>
+          <button id="showFilters" aria-label="筛选条件"><i data-icon="filter"></i></button>
+          <label class="sort"><i data-icon="sort"></i><select aria-label="排序方式" id="sort">
+            <option value="default">默认排序</option>
+            <option value="light">重量从轻到重</option>
+            <option value="heavy">重量从重到轻</option>
+            <option value="narrow">宽度从窄到宽</option>
+            <option value="wide">宽度从宽到窄</option>
+          </select><i data-icon="down"></i></label>
+          <div id="views">
+            <button data-view="grid" aria-label="网格视图"><i data-icon="grid"></i></button>
+            <button data-view="list" aria-label="列表视图"><i data-icon="list"></i></button>
+          </div>
+        </div>
+      </div>
+      <div class="layout">
+        <div id="backdrop" hidden></div>
+        <aside id="filters">
+          <div class="filter-title"><i data-icon="filter"></i>筛选条件<button data-action="reset"><i data-icon="reset"></i>重置</button><button id="hideFilters" aria-label="关闭筛选"><i data-icon="close"></i></button></div>
+          <div id="options"></div>
+          <button class="primary" id="applyFilters"></button>
+        </aside>
+        <div class="results">
+          <div id="chips"></div>
+          <div id="cards"></div>
+        </div>
+      </div>
+    </section>
+    <section id="comparison" hidden></section>
+    <footer>PadScope · 开源手柄资料库<span>图片与轮廓为 AI 示意，尺寸与重量为参考值，非实测数据。</span></footer>
+  </main>
+  <section id="tray" hidden aria-label="对比栏"></section>
+  <dialog id="detail" aria-label="手柄详情"></dialog>
+  <div id="notice" role="status"></div>
+</body>
+</html>
