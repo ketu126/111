@@ -6,10 +6,12 @@ const pads = [
   {id:'pro', brand:'Nintendo', name:'Switch Pro Controller', w:152,h:106,d:60,g:246, platforms:['Switch','PC'], colors:{曜石黑:4}},
   {id:'ds4', brand:'Sony', name:'DualShock 4', w:162,h:98,d:52,g:210, platforms:['PS4','PC','Android','iOS'], symmetric:true, colors:{熔岩红:8}},
   {id:'elite', brand:'Microsoft', name:'Xbox Elite Series 2', w:154,h:101,d:61,g:345, platforms:['Xbox','PC','Android','iOS'], colors:{雅黑:7}},
+  {id:'t4n', brand:'GameSir', name:'T4n', w:155,h:104,d:62.3,g:null, platforms:['Switch','PC','Android','iOS'], radio:true, scanRender:true, colors:{扫描模型:-1}},
+  {id:'steam', brand:'Steam', name:'Steam Controller', w:158.7,h:110.4,d:65.6,g:null, platforms:['PC'], symmetric:true, radio:true, scanRender:true, colors:{扫描模型:-1}},
   {id:'edge', brand:'Sony', name:'DualSense Edge', w:160,h:106,d:66,g:325, platforms:['PS5','PC','Android','iOS'], symmetric:true, colors:{冰川白:9}},
   {id:'gc', brand:'Nintendo', name:'GameCube Controller', w:140,h:100,d:65,g:200, platforms:['GameCube'], wired:true, colors:{靛紫:11}},
 ];
-const aliases={Sony:'索尼 playstation ps',Microsoft:'微软 xbox',Nintendo:'任天堂'};
+const aliases={Sony:'索尼 playstation ps',Microsoft:'微软 xbox',Nintendo:'任天堂',GameSir:'盖世小鸡 Nova',Steam:'Valve V社 SteamController'};
 // Approximate left and right stick centres in the illustration's local pixels.
 const stickPositions={
   ds:[[173,166],[338,166]], xbox:[[121,90],[325,172]],

@@ -99,9 +99,9 @@ function renderValues(){
       list.append(select);
     }
   }
-  const weight=element('input');weight.type='number';weight.step='any';weight.value=values.g;weight.id='grams';
+  const weight=element('input');weight.type='number';weight.step='any';weight.value=values.g??'';weight.placeholder='待确认';weight.id='grams';
   const label=element('label','重量（克）');label.htmlFor=weight.id;
-  weight.oninput=()=>{values.g=weight.valueAsNumber;refresh();};
+  weight.oninput=()=>{values.g=weight.value || weight.validity.badInput ? weight.valueAsNumber : null;refresh();};
   list.append(label,weight);
 }
 function render(openKey){

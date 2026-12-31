@@ -6,7 +6,9 @@
       "options": [
         "Sony",
         "Microsoft",
-        "Nintendo"
+        "Nintendo",
+        "GameSir",
+        "Steam"
       ],
       "multi": false
     },
@@ -208,6 +210,43 @@
         "有线"
       ],
       "g": 200
+    },
+    "t4n": {
+      "brand": "GameSir",
+      "layout": "非对称式",
+      "dpad": "待确认",
+      "action": "待确认",
+      "shoulder": "待确认",
+      "trigger": "待确认",
+      "platforms": [
+        "Switch",
+        "PC",
+        "Android",
+        "iOS"
+      ],
+      "connections": [
+        "蓝牙",
+        "有线",
+        "2.4 GHz"
+      ],
+      "g": null
+    },
+    "steam": {
+      "brand": "Steam",
+      "layout": "对称式",
+      "dpad": "待确认",
+      "action": "待确认",
+      "shoulder": "待确认",
+      "trigger": "待确认",
+      "platforms": [
+        "PC"
+      ],
+      "connections": [
+        "蓝牙",
+        "有线",
+        "2.4 GHz"
+      ],
+      "g": null
     }
   }
 }

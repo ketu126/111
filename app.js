@@ -89,6 +89,7 @@ function frontShape(p) {
   return {w:p.w,h:h*scale,scaleX:scale,scaleY:scale,x,y,path:source.path,sticks:source.sticks};
 }
 function art(pad, index=pad.image) {
+  if(pad.scanRender) return `<svg class="art" role="img" aria-label="${pad.name} 扫描渲染" viewBox="0 0 830 590"><image width="830" height="590" href="assets/${pad.id}.png"/></svg>`;
   const source=fronts[pad.id];
   if(index===pad.image && source?.url) {
     const [width,height]=source.size;
@@ -106,6 +107,7 @@ function art(pad, index=pad.image) {
 const favoriteButton=p=>`<button class="favorite" data-fav="${p.id}" aria-label="收藏 ${p.name}" aria-pressed="${favorites.has(p.id)}">${icon('heart')}</button>`;
 const compareButton=p=>`<button class="add" data-add="${p.id}" aria-pressed="${picks.has(p.id)}">${addLabel(p.id)}</button>`;
 const addLabel=id=>picks.has(id)?icon('check')+'已加入对比':icon('plus')+'加入对比';
+const massLabel=p=>p.g==null?'待确认':p.g+' g';
 function card(p) {
   return `<article class="card ${picks.has(p.id)?'selected':''}">
     <div class="photo">${art(p)}</div>${favoriteButton(p)}
@@ -115,7 +117,7 @@ function card(p) {
       <div class="metrics">
         <span title="宽度">${icon('width')}${dimensions(p).w} mm</span><em></em>
         <span title="高度">${icon('height')}${dimensions(p).h} mm</span><em></em>
-        <span title="重量">${icon('weight')}${p.g} g</span>
+        <span title="重量">${icon('weight')}${massLabel(p)}</span>
       </div>
       ${compareButton(p)}
     </div>
@@ -127,7 +129,7 @@ const groups=[
   ['重量','weight',['小于 200 g','200 – 250 g','超过 250 至 300 g','超过 300 g']]
 ];
 function matches(p, key, value) {
-  if(key==='weight') return value===groups.at(-1)[2][p.g<200?0:p.g<=250?1:p.g<=300?2:3];
+  if(key==='weight') return p.g!=null && value===groups.at(-1)[2][p.g<200?0:p.g<=250?1:p.g<=300?2:3];
   return Array.isArray(p[key]) ? p[key].includes(value) : p[key]===value;
 }
 $('#options').innerHTML=groups.map(([label,key,options],i)=>`
@@ -137,7 +139,7 @@ $('#options').innerHTML=groups.map(([label,key,options],i)=>`
   </details>`).join('');
 const checks=$$('.option input');
 const normalize=s=>s.toLowerCase().replace(/[\s-]/g,'');
-const order={light:(a,b)=>a.g-b.g,heavy:(a,b)=>b.g-a.g,narrow:(a,b)=>dimensions(a).w-dimensions(b).w,wide:(a,b)=>dimensions(b).w-dimensions(a).w};
+const order={light:(a,b)=>(a.g??Infinity)-(b.g??Infinity),heavy:(a,b)=>(b.g??0)-(a.g??0),narrow:(a,b)=>dimensions(a).w-dimensions(b).w,wide:(a,b)=>dimensions(b).w-dimensions(a).w};
 function renderLibrary() {
   const query=normalize($('#query').value);
   const selected=checks.filter(c=>c.checked);
@@ -245,7 +247,7 @@ function renderTray() {
 $('#toggleTray').onclick=()=>setTray($('#tray').hidden);
 
 const specs=[
-  ['宽度',p=>dimensions(p).w+' mm'],['高度',p=>dimensions(p).h+' mm'],['厚度',p=>dimensions(p).d+' mm'],['重量',p=>p.g+' g'],
+  ['宽度',p=>dimensions(p).w+' mm'],['高度',p=>dimensions(p).h+' mm'],['厚度',p=>dimensions(p).d+' mm'],['重量',massLabel],
   ...fields.map(f=>[f.label,p=>f.multi?p[f.key].join(' / '):p[f.key]])
 ];
 function showDetail(p) {
