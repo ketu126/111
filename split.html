@@ -23,7 +23,10 @@ ol{padding:0}
 li div,#filename{overflow-wrap:anywhere;min-width:0}
 li button,li a{font-size:14px;background:#272b31;color:#bcfa56}
 #status{color:#bcfa56}
-#status:empty{display:none}
+#status:empty,[hidden]{display:none!important}
+#batch button{width:100%;margin-bottom:8px}
+#share{background:#272b31;color:#bcfa56}
+#batch small{display:block}
 button:disabled{opacity:.5;cursor:wait}
 #filename{font-weight:600}
 </style>
@@ -40,8 +43,13 @@ button:disabled{opacity:.5;cursor:wait}
 </section>
 <div id="filename"></div>
 <p id="status" role="status"></p>
+<section id="batch" hidden>
+<button id="all">下载全部</button>
+<button id="share" hidden>分享全部分卷</button>
+<small>如浏览器询问，请允许下载多个文件。若只保存了部分分卷，可在下方单独补下载。</small>
+</section>
 <ol id="list"></ol>
-<p>逐个保存所有分卷，将它们一起作为附件发回聊天。每卷都是独立的 ZIP，里面是一段原始数据。请保留原文件和分卷编号，无需自行解压或合并。</p>
+<p>保存所有分卷后，将它们一起作为附件发回聊天。每卷都是独立的 ZIP，里面是一段原始数据。请保留原文件和分卷编号，无需自行解压或合并。</p>
 </main>
 <script>
 const byId=id=>document.getElementById(id);
@@ -85,9 +93,37 @@ async function archive(chunk,name){
 }
 const urls=[];
 let generation=0;
+const parts=[];
+const all=byId('all'),share=byId('share');
+all.onclick=async()=>{
+  const run=generation;
+  const links=[...byId('list').querySelectorAll('a')];
+  all.disabled=share.disabled=true;
+  for(const [index,link] of links.entries()){
+    if(run!==generation)return;
+    all.textContent='正在请求下载 '+(index+1)+' / '+links.length;
+    link.click();
+    if(index<links.length-1)await new Promise(resolve=>setTimeout(resolve,650));
+  }
+  all.disabled=share.disabled=false;
+  all.textContent='重新下载全部';
+  byId('status').textContent='已请求下载 '+links.length+' 卷，请在下载列表中核对数量。';
+};
+share.onclick=async()=>{
+  const run=generation;
+  try{
+    await navigator.share({files:[...parts]});
+  }catch(error){
+    if(generation===run && error.name!=='AbortError')byId('status').textContent='此设备无法分享这些文件，请使用下载全部。';
+  }
+};
 async function split(file){
   if(!file)return;
   const run=++generation;
+  byId('batch').hidden=true;
+  parts.length=0;
+  all.disabled=share.disabled=false;
+  share.hidden=true;
   urls.splice(0).forEach(url=>URL.revokeObjectURL(url));
   byId('list').replaceChildren();
   byId('filename').textContent=file.name;
@@ -109,13 +145,19 @@ async function split(file){
       info.textContent='第 '+(i+1)+' 卷 · '+(zip.size/1048576).toFixed(2)+' MiB';
       sub.textContent=part+'.zip';
       link.download=part+'.zip';
+      if(navigator.canShare && navigator.share) parts.push(new File([zip],link.download,{type:'application/zip'}));
       link.href=URL.createObjectURL(zip);
       urls.push(link.href);
       link.textContent='下载';
       link.onclick=()=>{link.textContent='再次下载'};
       info.append(sub);row.append(info,link);byId('list').append(row);
     }
-    status.textContent='共 '+count+' 卷，请逐个下载并发送全部分卷。';
+    status.textContent='已生成 '+count+' 卷，可一次下载全部文件。';
+    all.textContent='下载全部（'+count+' 卷）';
+    byId('batch').hidden=false;
+    if(parts.length){
+      try{ share.hidden=!navigator.canShare({files:parts}); }catch{share.hidden=true;}
+    }
   }catch{
     if(run===generation)status.textContent='读取失败，请选择已下载到本机的文件重试。';
   }
