@@ -86,9 +86,10 @@ function card(p) {
 }
 
 const groups=[
-  ['品牌','brand',['Sony','Microsoft','Nintendo','8BitDo']],
+  ['手柄品牌','brand',['Sony','Microsoft','Nintendo','8BitDo']],
+  ['手柄布局','layout',['对称式','非对称式']],
+  ...switchFields.map(([name,key])=>[name,key,[...new Set(pads.map(p=>p[key]))].sort((a,b)=>Number(a==='待确认')-Number(b==='待确认'))]),
   ['支持平台','platforms',['PC','PS5','PS4','Xbox','Switch','Android','iOS','GameCube']],
-  ['摇杆布局','layout',['对称式','非对称式']],
   ['连接方式','connections',['蓝牙','有线','2.4 GHz']],
   ['重量','weight',['小于 200 g','200 – 250 g','251 – 300 g','超过 300 g']]
 ];
@@ -97,7 +98,7 @@ function matches(p, key, value) {
   return Array.isArray(p[key]) ? p[key].includes(value) : p[key]===value;
 }
 $('#options').innerHTML=groups.map(([label,key,options],i)=>`
-  <details ${i<3?'open':''}>
+  <details ${i<6?'open':''}>
     <summary>${label}${icon('down')}</summary>
     ${options.map(value=>`<label class="option"><input type="checkbox" name="${key}" value="${value}">${value}<small></small></label>`).join('')}
   </details>`).join('');
@@ -122,7 +123,7 @@ function renderLibrary() {
   $('#count').textContent=result.length+' 款';
   $('#applyFilters').textContent='查看 '+result.length+' 款手柄';
   $('#showFilters').classList.toggle('active',!!selected.length);
-  $('#chips').innerHTML=selected.map(c=>`<button data-uncheck="${checks.indexOf(c)}">${c.value}${icon('close')}</button>`).join('');
+  $('#chips').innerHTML=selected.map(c=>`<button data-uncheck="${checks.indexOf(c)}">${switchFields.find(([,k])=>k===c.name)?.[0].slice(0,3)||''} ${c.value}${icon('close')}</button>`).join('');
   $$('#views button').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.view===view));
   $('#cards').className=view;
   const noFav=page==='favorites'&&!favorites.size;
@@ -205,7 +206,7 @@ $('#toggleTray').onclick=()=>setTray($('#tray').hidden);
 
 const specs=[
   ['宽度',p=>p.w+' mm'],['高度',p=>p.h+' mm'],['厚度',p=>p.d+' mm'],['重量',p=>p.g+' g'],
-  ['摇杆布局',p=>p.layout],['支持平台',p=>p.platforms.join(' / ')],['连接方式',p=>p.connections.join(' / ')]
+  ['手柄布局',p=>p.layout],...switchFields.map(([name,key])=>[name,p=>p[key]]),['支持平台',p=>p.platforms.join(' / ')],['连接方式',p=>p.connections.join(' / ')]
 ];
 function showDetail(p) {
   activePad=p;
@@ -215,6 +216,7 @@ function showDetail(p) {
     <div class="dialog-info"><p class="brand">${p.brand}</p><h2>${p.name}</h2>
     <div class="swatches">${Object.entries(p.colors).map(([color,i])=>`<button data-color="${i}" aria-pressed="${i===p.image}">${color}</button>`).join('')}</div>
     <dl>${specs.map(([name,val])=>`<div><dt>${name}</dt><dd>${val(p)}</dd></div>`).join('')}</dl>
+    ${p.reference?`<a class="source" target="_blank" rel="noopener noreferrer" href="${p.reference}">${p.source} ↗</a>`:''}
     <p class="note">图片为 AI 示意，参数为参考值，非实测数据。</p>
     ${compareButton(p)}</div>`;
   modal.showModal();
@@ -234,9 +236,9 @@ function contour(points) {
     'Q'+pt+' '+mid(pt,points[(i+1)%points.length])
   ).join('')+'Z';
 }
-function outline(p,i) {
+function outline(p,i,baseline) {
   const {w,h,points}=shapes[p.image];
-  const offset=alignment==='bottom'?55-p.h:-p.h/2;
+  const offset=alignment==='bottom'?baseline-p.h:-p.h/2;
   const markers=stickPositions[p.id].map(([x,y])=>`
     <g transform="translate(${x*p.w/w} ${y*p.h/h})" stroke="${inks[i]}" fill="none">
       <circle r="7" stroke-width=".5" stroke-dasharray="1.5 1"/>
@@ -248,16 +250,77 @@ function outline(p,i) {
     stroke-width="2.3" vector-effect="non-scaling-stroke" stroke-linejoin="round"><title>${p.name}</title></path>
     ${showSticks?markers:''}</g>`;
 }
+let projection='front';
+const scans=load('scans',{});
+const pending=new Map();
+const scanFor=p=>scans[p.id]||publishedScans[p.id];
+function scanPanel(items){
+  const n=items.filter(scanFor).length;
+  return `<div class="scan-panel">
+    <strong>3D 扫描轮廓 · ${n} / ${items.length}</strong>
+    <p>导入 STL 或 OBJ 三角网格，每个文件不超过 64 MB。请先按毫米对齐模型，X 正向朝右，Y 正向朝肩键，Z 正向朝按键面。仅在本机保存轮廓，原文件不会上传。</p>
+    ${items.map((p,i)=>{
+      const scan=scanFor(p), loading=pending.has(p.id);
+      return `<div class="scan-row">
+        <div><b style="color:${inks[i]}">${p.name}</b>
+        <small>${loading?'正在生成轮廓…':scan?
+          [scan.top.w,scan.side.w,scan.top.h].map(v=>v.toFixed(1)).join(' × ')+' mm · 宽 × 高 × 厚':'待导入扫描文件'}</small></div>
+        ${scans[p.id]?'<button data-discard="'+p.id+'">移除扫描</button>':''}
+        <button data-import="${p.id}" ${loading?'disabled':''}>${icon('plus')}${scan?'替换':'导入扫描'}</button>
+        <input hidden type="file" accept=".obj,.stl" data-file="${p.id}">
+      </div>`;
+    }).join('')}</div>`;
+}
+function importMesh(id,file){
+  if(!file||pending.has(id)) return;
+  let worker;
+  try { worker=new Worker('mesh.js?v=2'); }
+  catch { toast('请通过网站访问以使用扫描导入'); return; }
+  pending.set(id,worker);
+  if(page==='compare') renderComparison();
+  const finish=result=>{
+    worker.terminate();
+    pending.delete(id);
+    if(result.error) toast(result.error);
+    else {
+      scans[id]=result;
+      save('scans',scans);
+    }
+    if(page==='compare') renderComparison();
+  };
+  worker.onmessage=e=>finish(e.data);
+  worker.onerror=()=>finish({error:'读取失败，请检查文件或简化网格后重试'});
+  worker.postMessage(file);
+}
+$('#comparison').addEventListener('change',e=>{
+  if(e.target.dataset.file) importMesh(e.target.dataset.file,e.target.files[0]);
+});
 function graph() {
-  const items=current();
-  const split=mode==='split',w=split?items.length*180:212;
-  return `<div class="graph"><svg role="img" aria-label="等比例手柄轮廓，每格 10 毫米" viewBox="${-w/2} -70 ${w} 140">
+  const items=current(), front=projection==='front';
+  const models=items.map(p=>front?p:scanFor(p)?.[projection]);
+  const ready=models.filter(Boolean);
+  if(!ready.length) return `<div class="no-scan">${icon('layers')}<strong>等待 3D 扫描文件</strong>
+    <span>图片仅用于正视图</span><button class="primary" data-action="scan-panel">导入扫描文件</button></div>`;
+  const split=mode==='split',spacing=Math.max(...ready.map(m=>m.w))+20;
+  const w=split?items.length*spacing:Math.max(180,spacing+20);
+  const half=Math.max(42,Math.max(...ready.map(m=>m.h))/2+16);
+  const baseline=half-15;
+  return `<div class="graph"><svg role="img" aria-label="等比例手柄轮廓，每格 10 毫米" viewBox="${-w/2} ${-half} ${w} ${half*2}">
     <defs><pattern id="mmgrid" width="10" height="10" patternUnits="userSpaceOnUse">
       <path d="M10 0H0V10" fill="none" stroke="var(--control)" stroke-width=".42"/></pattern></defs>
-    <rect x="-1000" y="-70" width="2000" height="140" fill="url(#mmgrid)"/>
-    ${items.map((p,i)=>`<g transform="translate(${split?(i-(items.length-1)/2)*180:0} 0)">${outline(p,i)}</g>`).join('')}
-    <path d="M-80 62v3h10v-3" stroke="var(--muted)" stroke-width=".6" fill="none"/>
-    <text x="-67" y="66" font-size="4" fill="var(--muted)">10 mm</text>
+    <rect x="-1500" y="${-half}" width="3000" height="${half*2}" fill="url(#mmgrid)"/>
+    ${items.map((p,i)=>{
+      const m=models[i];
+      const shape=!m?(split?'<text text-anchor="middle" font-size="6" fill="var(--muted)">待导入扫描</text>':''):
+        front?outline(p,i,baseline):`<path class="silhouette" transform="translate(${-m.w/2} ${alignment==='bottom'?baseline-m.h:-m.h/2})"
+        d="${contour(m.points)}" stroke="${inks[i]}" fill="${inks[i]}" fill-opacity=".065"
+        stroke-width="2.3" vector-effect="non-scaling-stroke"><title>${p.name}</title></path>`;
+      return `<g transform="translate(${split?(i-(items.length-1)/2)*spacing:0} 0)">${shape}</g>`;
+    }).join('')}
+    <g transform="translate(${-w/2+8} ${half-8})">
+      <path d="M0 0v3h10v-3" stroke="var(--muted)" stroke-width=".6" fill="none"/>
+      <text x="13" y="4" font-size="4" fill="var(--muted)">10 mm</text>
+    </g>
   </svg></div>`;
 }
 function tabs(key,active,options) {
@@ -268,21 +331,24 @@ function renderComparison() {
   const head=`<div class="toolbar"><h1>轮廓对比</h1><a href="#browse">${icon('back')}返回手柄库</a></div>`;
   if(items.length<2){
     $('#comparison').innerHTML=head+`<div class="empty">${icon('layers')}<h2>选择 2 至 3 款手柄进行对比</h2>
-      <p>${items.length?'已选 '+items[0].name+'，请再选择一款':'叠加查看正面轮廓，逐项比较尺寸和重量'}</p>
+      <p>${items.length?'已选 '+items[0].name+'，请再选择一款':'对比正视、顶视和侧视轮廓，逐项比较尺寸和重量'}</p>
       <a href="#browse" class="primary" data-action="choose">${icon('plus')}选择手柄</a></div>`;
     return;
   }
   $('#comparison').innerHTML=head+`
     <div class="plot">
+      <div class="projections">${tabs('projection',projection,{front:'正视图',top:'顶视图',side:'侧视图'})}
+        <span>${projection==='front'?'图片轮廓':'3D 扫描 · '+(projection==='top'?'从肩键方向观察':'从右侧观察')}</span></div>
       <div class="plot-tools">${tabs('mode',mode,{overlay:'叠加',split:'并排'})}
-        <label class="option"><input type="checkbox" id="sticks" ${showSticks?'checked':''}>标记摇杆位置</label>
+        <label class="option" ${projection==='front'?'':'hidden'}><input type="checkbox" id="sticks" ${showSticks?'checked':''}>标记摇杆位置</label>
         ${tabs('align',alignment,{center:'中心对齐',bottom:'底部对齐'})}</div>
       ${graph()}
       <div class="legend">${items.map((p,i)=>`<span style="--ink:${inks[i]}">${p.name}
         <button data-remove="${p.id}" aria-label="移除 ${p.name}">${icon('close')}</button></span>`).join('')}
         ${items.length<3?'<a href="#browse" data-action="choose">'+icon('plus')+'添加手柄</a>':''}</div>
-      <p class="note">每格 10 mm · 虚线圆标记摇杆中心。轮廓由 AI 示意图按参考宽高缩放，不适用于开模。</p>
+      <p class="note">${projection==='front'?'每格 10 mm · 虚线圆标记摇杆中心。正视轮廓由 AI 示意图按参考宽高缩放，不适用于开模。':'每格 10 mm · 仅显示已导入的扫描轮廓，按文件尺寸投影。下方参数表为型号参考值。'}</p>
     </div>
+    ${projection!=='front'?scanPanel(items):''}
     <h2 class="spec-title">参数对比</h2>
     <div class="table-wrap"><table><thead><tr><th>手柄型号</th>${items.map((p,i)=>`<th style="color:${inks[i]}"><button data-detail="${p.id}">${p.name}</button></th>`).join('')}</tr></thead>
     <tbody>${specs.map(([name,val])=>`<tr><th>${name}</th>${items.map(p=>`<td>${val(p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -320,7 +386,15 @@ document.addEventListener('click',event=>{
   if(d.view) { view=d.view; save('view',view); renderLibrary(); }
   if(d.uncheck) { checks[d.uncheck].checked=false; renderLibrary(); }
   if(d.add||d.remove) togglePick(d.add||d.remove);
-  if(d.align||d.mode) {
+  if(d.action==='scan-panel') $('.scan-panel').scrollIntoView({block:'center'});
+  if(d.import) $('#comparison input[data-file="'+d.import+'"]').click();
+  if(d.discard) {
+    delete scans[d.discard];
+    save('scans',scans);
+    renderComparison();
+  }
+  if(d.align||d.mode||d.projection) {
+    projection=d.projection||projection;
     alignment=d.align||alignment;
     mode=d.mode||mode;
     renderComparison();

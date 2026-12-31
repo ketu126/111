@@ -27,3 +27,23 @@ for (const pad of pads) {
   if (pad.radio) pad.connections.push('2.4 GHz');
   pad.image=Object.values(pad.colors)[0];
 }
+
+// Each group describes the primary buttons only, not extra programmable keys.
+const switchFields = [
+  ['十字键开关类型','dpad'],
+  ['动作键开关类型','action'],
+  ['肩键开关类型','shoulder'],
+  ['扳机开关类型','trigger']
+];
+const hardware = {
+  ds4:{dpad:'导电胶',action:'导电胶',reference:'https://www.ifixit.com/Guide/DualShock+4+CUH-ZCT2+Buttons+Replacement/99897',source:'iFixit · DualShock 4 CUH-ZCT2 拆解'},
+  gc:{action:'导电胶',reference:'https://www.ifixit.com/Guide/Nintendo+GameCube+Controller+Buttons+Replacement/12582',source:'iFixit · GameCube 按键拆解'},
+  ds:{dpad:'导电胶',action:'导电胶',reference:'https://www.ifixit.com/Guide/Sony+DualSense+Controller+Buttons+Replacement/142096',source:'iFixit · DualSense V1 拆解步骤 33'},
+  '2c':{shoulder:'轻触开关',trigger:'霍尔线性',reference:'https://www.8bitdo.com/ultimate-2c-wireless-controller/',source:'8BitDo · Ultimate 2C 官方规格'}
+};
+for(const pad of pads) {
+  Object.assign(pad, hardware[pad.id]);
+  for(const [,key] of switchFields) pad[key] ??= '待确认';
+}
+// Curated projections in millimetres, keyed by pad ID. Never derive from photos.
+const publishedScans = {};
