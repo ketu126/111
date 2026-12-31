@@ -1,0 +1,270 @@
+{
+  "fields": [
+    {
+      "label": "手柄品牌",
+      "key": "brand",
+      "options": [
+        "Sony",
+        "Microsoft",
+        "Nintendo",
+        "8BitDo"
+      ],
+      "multi": false
+    },
+    {
+      "label": "手柄布局",
+      "key": "layout",
+      "options": [
+        "对称式",
+        "非对称式"
+      ],
+      "multi": false
+    },
+    {
+      "label": "十字键开关类型",
+      "key": "dpad",
+      "options": [
+        "导电胶",
+        "待确认"
+      ],
+      "multi": false
+    },
+    {
+      "label": "动作键开关类型",
+      "key": "action",
+      "options": [
+        "导电胶",
+        "待确认"
+      ],
+      "multi": false
+    },
+    {
+      "label": "肩键开关类型",
+      "key": "shoulder",
+      "options": [
+        "轻触开关",
+        "待确认"
+      ],
+      "multi": false
+    },
+    {
+      "label": "扳机开关类型",
+      "key": "trigger",
+      "options": [
+        "霍尔线性",
+        "待确认"
+      ],
+      "multi": false
+    },
+    {
+      "label": "支持平台",
+      "key": "platforms",
+      "options": [
+        "PC",
+        "PS5",
+        "PS4",
+        "Xbox",
+        "Switch",
+        "Android",
+        "iOS",
+        "GameCube"
+      ],
+      "multi": true
+    },
+    {
+      "label": "连接方式",
+      "key": "connections",
+      "options": [
+        "蓝牙",
+        "有线",
+        "2.4 GHz"
+      ],
+      "multi": true
+    }
+  ],
+  "values": {
+    "ds": {
+      "brand": "Sony",
+      "layout": "对称式",
+      "dpad": "导电胶",
+      "action": "导电胶",
+      "shoulder": "待确认",
+      "trigger": "待确认",
+      "platforms": [
+        "PS5",
+        "PC",
+        "Android",
+        "iOS"
+      ],
+      "connections": [
+        "蓝牙",
+        "有线"
+      ],
+      "g": 280
+    },
+    "xbox": {
+      "brand": "Microsoft",
+      "layout": "非对称式",
+      "dpad": "待确认",
+      "action": "待确认",
+      "shoulder": "待确认",
+      "trigger": "待确认",
+      "platforms": [
+        "Xbox",
+        "PC",
+        "Android",
+        "iOS"
+      ],
+      "connections": [
+        "蓝牙",
+        "有线"
+      ],
+      "g": 287
+    },
+    "2c": {
+      "brand": "8BitDo",
+      "layout": "非对称式",
+      "dpad": "待确认",
+      "action": "待确认",
+      "shoulder": "轻触开关",
+      "trigger": "霍尔线性",
+      "platforms": [
+        "PC",
+        "Android"
+      ],
+      "connections": [
+        "蓝牙",
+        "有线",
+        "2.4 GHz"
+      ],
+      "g": 200
+    },
+    "pro": {
+      "brand": "Nintendo",
+      "layout": "非对称式",
+      "dpad": "待确认",
+      "action": "待确认",
+      "shoulder": "待确认",
+      "trigger": "待确认",
+      "platforms": [
+        "Switch",
+        "PC"
+      ],
+      "connections": [
+        "蓝牙",
+        "有线"
+      ],
+      "g": 246
+    },
+    "ds4": {
+      "brand": "Sony",
+      "layout": "对称式",
+      "dpad": "导电胶",
+      "action": "导电胶",
+      "shoulder": "待确认",
+      "trigger": "待确认",
+      "platforms": [
+        "PS4",
+        "PC",
+        "Android",
+        "iOS"
+      ],
+      "connections": [
+        "蓝牙",
+        "有线"
+      ],
+      "g": 210
+    },
+    "pro2": {
+      "brand": "8BitDo",
+      "layout": "对称式",
+      "dpad": "待确认",
+      "action": "待确认",
+      "shoulder": "待确认",
+      "trigger": "待确认",
+      "platforms": [
+        "Switch",
+        "PC",
+        "Android",
+        "iOS"
+      ],
+      "connections": [
+        "蓝牙",
+        "有线"
+      ],
+      "g": 228
+    },
+    "elite": {
+      "brand": "Microsoft",
+      "layout": "非对称式",
+      "dpad": "待确认",
+      "action": "待确认",
+      "shoulder": "待确认",
+      "trigger": "待确认",
+      "platforms": [
+        "Xbox",
+        "PC",
+        "Android",
+        "iOS"
+      ],
+      "connections": [
+        "蓝牙",
+        "有线"
+      ],
+      "g": 345
+    },
+    "edge": {
+      "brand": "Sony",
+      "layout": "对称式",
+      "dpad": "待确认",
+      "action": "待确认",
+      "shoulder": "待确认",
+      "trigger": "待确认",
+      "platforms": [
+        "PS5",
+        "PC",
+        "Android",
+        "iOS"
+      ],
+      "connections": [
+        "蓝牙",
+        "有线"
+      ],
+      "g": 325
+    },
+    "gc": {
+      "brand": "Nintendo",
+      "layout": "非对称式",
+      "dpad": "待确认",
+      "action": "导电胶",
+      "shoulder": "待确认",
+      "trigger": "待确认",
+      "platforms": [
+        "GameCube"
+      ],
+      "connections": [
+        "有线"
+      ],
+      "g": 200
+    },
+    "sn30": {
+      "brand": "8BitDo",
+      "layout": "对称式",
+      "dpad": "待确认",
+      "action": "待确认",
+      "shoulder": "待确认",
+      "trigger": "待确认",
+      "platforms": [
+        "Switch",
+        "PC",
+        "Android",
+        "iOS"
+      ],
+      "connections": [
+        "蓝牙",
+        "有线"
+      ],
+      "g": 114
+    }
+  }
+}

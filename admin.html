@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>筛选管理 · PadScope</title>
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="admin.css">
+<script defer src="data.js?v=5"></script>
+<script defer src="filters.js?v=8"></script>
+<script defer src="admin.js"></script>
+</head>
+<body>
+<header><div class="shell"><a class="logo" href="./"><img src="assets/logo.svg" alt="">PadScope</a><a href="./">返回手柄库</a></div></header>
+<main class="shell">
+<h1>筛选管理</h1>
+<section id="login">
+<h2>验证管理员身份</h2>
+<p>仅限 GitHub 账号 ketu126。使用短期细粒度令牌修改 PadScope 的公开筛选数据。</p>
+<ol>
+<li><a target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=PadScope%20editor&amp;target_name=ketu126&amp;expires_in=7&amp;contents=write">在 GitHub 创建细粒度令牌 ↗</a></li>
+<li>选择 Only select repositories，仅勾选 <b>ketu126/PadScope</b>。</li>
+<li>将 Contents 设为 Read and write，其他权限保留默认值。生成后粘贴到下方。</li>
+</ol>
+<label for="token">GitHub 令牌</label>
+<input id="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="github_pat_…">
+<p>令牌允许修改仓库内容。仅在你信任此网站时输入，不要发到聊天中。页面只向 GitHub API 发送令牌，刷新或退出后需重新验证。</p>
+<button id="connect" class="primary">验证并进入管理页</button>
+</section>
+<div id="editor" hidden>
+<div class="bar"><b>ketu126 · PadScope</b><button id="exit">退出管理</button></div>
+<section><h2>编辑手柄</h2>
+<p>选择型号，修改后可继续切换其他型号。重量会自动归入筛选区间。</p>
+<label for="model">当前型号</label><select id="model"></select>
+<div id="values"></div>
+</section>
+<section><h2>筛选字段</h2>
+<p>输入后点击对应的「改名」或「增加选项」，再点击「发布修改」。改名会同步更新所有手柄。新字段初始值为「待确认」。</p>
+<div id="fields"></div>
+<h3>新增筛选字段</h3>
+<label for="label">字段名称</label><input id="label" maxlength="40" placeholder="例如：摇杆传感器">
+<label for="options">可选值，用逗号分隔</label><input id="options" placeholder="电位器，霍尔，TMR">
+<label class="choice"><input type="checkbox" id="multi">允许一款手柄选择多个值</label>
+<button id="add">添加字段</button>
+</section>
+<div class="bar publish"><span id="dirty"></span><button id="publish" class="primary">发布修改</button></div>
+</div>
+<div role="status" id="status"></div>
+</main></body></html>

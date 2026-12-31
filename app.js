@@ -1,3 +1,9 @@
+async function startCatalog(){
+const {fields,values}=await catalogFilters();
+for(const pad of pads){
+  for(const {key} of fields) pad[key]=values[pad.id][key];
+  pad.g=values[pad.id].g;
+}
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const paths = {
@@ -117,12 +123,8 @@ function card(p) {
 }
 
 const groups=[
-  ['手柄品牌','brand',['Sony','Microsoft','Nintendo','8BitDo']],
-  ['手柄布局','layout',['对称式','非对称式']],
-  ...switchFields.map(([name,key])=>[name,key,[...new Set(pads.map(p=>p[key]))].sort((a,b)=>Number(a==='待确认')-Number(b==='待确认'))]),
-  ['支持平台','platforms',['PC','PS5','PS4','Xbox','Switch','Android','iOS','GameCube']],
-  ['连接方式','connections',['蓝牙','有线','2.4 GHz']],
-  ['重量','weight',['小于 200 g','200 – 250 g','251 – 300 g','超过 300 g']]
+  ...fields.map(f=>[f.label,f.key,f.options]),
+  ['重量','weight',['小于 200 g','200 – 250 g','超过 250 至 300 g','超过 300 g']]
 ];
 function matches(p, key, value) {
   if(key==='weight') return value===groups.at(-1)[2][p.g<200?0:p.g<=250?1:p.g<=300?2:3];
@@ -154,7 +156,7 @@ function renderLibrary() {
   $('#count').textContent=result.length+' 款';
   $('#applyFilters').textContent='查看 '+result.length+' 款手柄';
   $('#showFilters').classList.toggle('active',!!selected.length);
-  $('#chips').innerHTML=selected.map(c=>`<button data-uncheck="${checks.indexOf(c)}">${switchFields.find(([,k])=>k===c.name)?.[0].slice(0,3)||''} ${c.value}${icon('close')}</button>`).join('');
+  $('#chips').innerHTML=selected.map(c=>`<button data-uncheck="${checks.indexOf(c)}">${fields.find(f=>f.key===c.name)?.label||''} ${c.value}${icon('close')}</button>`).join('');
   $$('#views button').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.view===view));
   $('#cards').className=view;
   const noFav=page==='favorites'&&!favorites.size;
@@ -244,7 +246,7 @@ $('#toggleTray').onclick=()=>setTray($('#tray').hidden);
 
 const specs=[
   ['宽度',p=>dimensions(p).w+' mm'],['高度',p=>dimensions(p).h+' mm'],['厚度',p=>dimensions(p).d+' mm'],['重量',p=>p.g+' g'],
-  ['手柄布局',p=>p.layout],...switchFields.map(([name,key])=>[name,p=>p[key]]),['支持平台',p=>p.platforms.join(' / ')],['连接方式',p=>p.connections.join(' / ')]
+  ...fields.map(f=>[f.label,p=>f.multi?p[f.key].join(' / '):p[f.key]])
 ];
 function showDetail(p) {
   activePad=p;
@@ -535,3 +537,6 @@ window.addEventListener('resize',()=>{
 });
 renderTray();
 route();
+
+}
+startCatalog();
