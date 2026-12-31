@@ -53,7 +53,7 @@ if(location.hash==='#compare' && linkedIds.size>=2 && linkedIds.size<=maxPicks){
 }
 let view = load('view','grid');
 let page, activePad, alignment='center', mode='overlay';
-let showSticks=true;
+let showSticks=true, stickAnchor='left';
 let serial=0, timer;
 const current = () => [...picks].map(findPad);
 function toast(message) {
@@ -278,15 +278,34 @@ function contour(points) {
     'Q'+pt+' '+mid(pt,points[(i+1)%points.length])
   ).join('')+'Z';
 }
-function outline(p,i,baseline,m) {
-  const {w,h,scaleX,scaleY,x,y,path,sticks}=m;
-  const offset=alignment==='bottom'?baseline-h:-h/2;
-  const markers=sticks.map(([cx,cy])=>`
-    <g transform="translate(${(cx-x)*scaleX} ${(cy-y)*scaleY})" stroke="${inks[i]}" fill="none">
+// Use the same millimetre coordinates for the marker and its alignment anchor.
+function stickPoints({sticks,x,y,scaleX,scaleY}) {
+  return sticks.map(([cx,cy])=>[(cx-x)*scaleX,(cy-y)*scaleY]);
+}
+function stickOffsets(models) {
+  const anchors=models.map(m=>{
+    const [left,right]=stickPoints(m);
+    if(stickAnchor==='middle') return left.map((v,i)=>(v+right[i])/2);
+    return stickAnchor==='left'?left:right;
+  });
+  // Centre the union of translated bounds, keeping identical spacing in split mode.
+  const bounds=['w','h'].map((key,k)=>{
+    const before=Math.max(...anchors.map(a=>a[k]));
+    const after=Math.max(...anchors.map((a,i)=>models[i][key]-a[k]));
+    return {size:before+after,origin:(before-after)/2};
+  });
+  return {width:bounds[0].size,height:bounds[1].size,
+    offsets:anchors.map(a=>a.map((v,k)=>bounds[k].origin-v))};
+}
+function outline(p,i,baseline,m,offset) {
+  const {w,h,scaleX,scaleY,x,y,path}=m;
+  const [tx,ty]=offset??[-w/2,alignment==='bottom'?baseline-h:-h/2];
+  const markers=stickPoints(m).map(([cx,cy])=>`
+    <g transform="translate(${cx} ${cy})" stroke="${inks[i]}" fill="none">
       <circle r="7" stroke-width=".5" stroke-dasharray="1.5 1"/>
       <path d="M-2 0H2M0 -2V2" stroke-width=".6"/>
     </g>`).join('');
-  return `<g transform="translate(${-w/2} ${offset})">
+  return `<g transform="translate(${tx} ${ty})">
     <path class="silhouette" transform="scale(${scaleX} ${scaleY}) translate(${-x} ${-y})"
     d="${path}" stroke="${inks[i]}" fill="${inks[i]}" fill-opacity=".065"
     stroke-width="2.3" vector-effect="non-scaling-stroke" stroke-linejoin="round"><title>${p.name}</title></path>
@@ -388,9 +407,10 @@ function graph() {
   const ready=models.filter(Boolean);
   if(!ready.length) return `<div class="no-scan">${icon('layers')}<strong>等待 3D 扫描文件</strong>
     <span>图片仅用于正视图</span><button class="primary" data-action="scan-panel">导入扫描文件</button></div>`;
-  const split=mode==='split',spacing=Math.max(...ready.map(m=>m.w))+20;
+  const aligned=front && alignment==='sticks' && models.every(m=>m.sticks.length===2)?stickOffsets(models):null;
+  const split=mode==='split',spacing=(aligned?.width??Math.max(...ready.map(m=>m.w)))+20;
   const w=split?items.length*spacing:Math.max(180,spacing+20);
-  const half=Math.max(42,Math.max(...ready.map(m=>m.h))/2+16);
+  const half=Math.max(42,(aligned?.height??Math.max(...ready.map(m=>m.h)))/2+16);
   const baseline=half-15;
   return `<div class="graph"><svg role="img" aria-label="等比例手柄轮廓，每格 10 毫米" viewBox="${-w/2} ${-half} ${w} ${half*2}">
     <defs><pattern id="mmgrid" width="10" height="10" patternUnits="userSpaceOnUse">
@@ -399,7 +419,7 @@ function graph() {
     ${items.map((p,i)=>{
       const m=models[i];
       const shape=!m?(split?'<text text-anchor="middle" font-size="6" fill="var(--muted)">待导入扫描</text>':''):
-        front?outline(p,i,baseline,m):`<path class="silhouette" transform="translate(${-m.w/2} ${alignment==='bottom'?baseline-m.h:-m.h/2})"
+        front?outline(p,i,baseline,m,aligned?.offsets[i]):`<path class="silhouette" transform="translate(${-m.w/2} ${alignment==='bottom'?baseline-m.h:-m.h/2})"
         d="${contour(m.points)}" stroke="${inks[i]}" fill="${inks[i]}" fill-opacity=".065"
         stroke-width="2.3" vector-effect="non-scaling-stroke"><title>${p.name}</title></path>`;
       return `<g ${m?'data-layer="'+p.id+'"':''} transform="translate(${split?(i-(items.length-1)/2)*spacing:0} 0)">${shape}</g>`;
@@ -424,13 +444,18 @@ function renderComparison() {
   }
   const count=items.filter(scanFor).length;
   const canMark=projection==='front' && items.some(p=>frontShape(p).sticks.length);
+  const canAlign=canMark && items.every(p=>frontShape(p).sticks.length===2);
+  const options={center:'中心对齐',bottom:'底部对齐'};
+  if(canAlign) options.sticks='摇杆对齐';
+  const active=alignment==='sticks'&&!canAlign?'center':alignment;
   $('#comparison').innerHTML=head+`
     <div class="plot">
       <div class="projections">${tabs('projection',projection,{front:'正视图',top:'顶视图',side:'侧视图'})}
         <span>${projection==='front'?(count===items.length?'3D 扫描 · 从按键面观察':count?'扫描与图片轮廓':'图片轮廓'):'3D 扫描 · '+(projection==='top'?'从肩键方向观察':'从右侧观察')}</span></div>
       <div class="plot-tools">${tabs('mode',mode,{overlay:'叠加',split:'并排'})}
         <label class="option" ${canMark?'':'hidden'}><input type="checkbox" id="sticks" ${showSticks?'checked':''}>标记摇杆位置</label>
-        ${tabs('align',alignment,{center:'中心对齐',bottom:'底部对齐'})}</div>
+        ${tabs('align',active,options)}</div>
+      ${active==='sticks'?`<div class="stick-anchor">${tabs('anchor',stickAnchor,{left:'左摇杆',middle:'双杆中点',right:'右摇杆'})}</div>`:''}
       ${graph()}
       <div class="legend">${items.map((p,i)=>{
         const disabled=projection!=='front'&&!scanFor(p)?'disabled':'';
@@ -511,9 +536,10 @@ document.addEventListener('click',event=>{
     renderLibrary();
     renderComparison();
   }
-  if(d.align||d.mode||d.projection) {
+  if(d.align||d.mode||d.projection||d.anchor) {
     projection=d.projection||projection;
     alignment=d.align||alignment;
+    stickAnchor=d.anchor||stickAnchor;
     mode=d.mode||mode;
     renderComparison();
   }

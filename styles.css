@@ -367,3 +367,10 @@ thead {background:var(--raised)}
   .scan-row [data-import] {margin-right:auto}
 }
 .legend small {font-weight:400;color:var(--muted);font-size:12px;white-space:nowrap}
+
+.stick-anchor {display:flex;justify-content:center;padding:0 8px 12px}
+@media(max-width:620px){
+  .plot-tools:has([data-align="sticks"]) .option {width:auto;order:1;padding:0;margin-left:auto}
+  .plot-tools:has([data-align="sticks"]) .tabs:last-child {width:100%;order:2}
+  .plot-tools .tabs:last-child button {flex:1}
+}
