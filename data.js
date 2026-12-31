@@ -45,5 +45,3 @@ for(const pad of pads) {
   Object.assign(pad, hardware[pad.id]);
   for(const [,key] of switchFields) pad[key] ??= '待确认';
 }
-// Curated projections in millimetres, keyed by pad ID. Never derive from photos.
-const publishedScans = {};

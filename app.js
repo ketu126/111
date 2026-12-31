@@ -35,6 +35,13 @@ const storedIds = key => new Set([load(key,[])].flat().filter(findPad));
 const favorites = storedIds('favorites');
 const picks = storedIds('picks');
 const maxPicks = 3;
+// Open an explicit comparison without overwriting the visitor's saved tray.
+const link=new URL(location.href);
+const linkedIds=new Set((link.searchParams.get('compare')||'').split(',').filter(findPad));
+if(location.hash==='#compare' && linkedIds.size>=2 && linkedIds.size<=maxPicks){
+  picks.clear();
+  linkedIds.forEach(id=>picks.add(id));
+}
 let view = load('view','grid');
 let page, activePad, alignment='center', mode='overlay';
 let showSticks=true;
@@ -60,6 +67,8 @@ $('#theme').onclick=()=>{
 
 // Reuse the same path for the original photo clip and its scale drawing.
 function frontShape(p) {
+  const scan=scanFor(p)?.front;
+  if(scan) return {...scan,x:0,y:0,scaleX:1,scaleY:1,path:contour(scan.points),sticks:scan.sticks||[]};
   const source=fronts[p.id];
   if(!source) {
     const {w,h,points}=shapes[p.image];
@@ -95,8 +104,8 @@ function card(p) {
       <div class="brand">${p.brand}</div>
       <h2 class="model"><button data-detail="${p.id}">${p.name}</button></h2>
       <div class="metrics">
-        <span title="宽度">${icon('width')}${p.w} mm</span><em></em>
-        <span title="高度">${icon('height')}${p.h} mm</span><em></em>
+        <span title="宽度">${icon('width')}${dimensions(p).w} mm</span><em></em>
+        <span title="高度">${icon('height')}${dimensions(p).h} mm</span><em></em>
         <span title="重量">${icon('weight')}${p.g} g</span>
       </div>
       ${compareButton(p)}
@@ -123,7 +132,7 @@ $('#options').innerHTML=groups.map(([label,key,options],i)=>`
   </details>`).join('');
 const checks=$$('.option input');
 const normalize=s=>s.toLowerCase().replace(/[\s-]/g,'');
-const order={light:(a,b)=>a.g-b.g,heavy:(a,b)=>b.g-a.g,narrow:(a,b)=>a.w-b.w,wide:(a,b)=>b.w-a.w};
+const order={light:(a,b)=>a.g-b.g,heavy:(a,b)=>b.g-a.g,narrow:(a,b)=>dimensions(a).w-dimensions(b).w,wide:(a,b)=>dimensions(b).w-dimensions(a).w};
 function renderLibrary() {
   const query=normalize($('#query').value);
   const selected=checks.filter(c=>c.checked);
@@ -191,6 +200,11 @@ function togglePick(id) {
   setTray(page!=='compare'&&!!picks.size);
 }
 function syncPicks() {
+  if(link.searchParams.has('compare')){
+    link.searchParams.delete('compare');
+    link.hash=location.hash;
+    history.replaceState(null,'',link.href);
+  }
   save('picks',[...picks]);
   $$('[data-add]').forEach(b=>{
     const id=b.dataset.add;
@@ -224,7 +238,7 @@ function renderTray() {
 $('#toggleTray').onclick=()=>setTray($('#tray').hidden);
 
 const specs=[
-  ['宽度',p=>p.w+' mm'],['高度',p=>p.h+' mm'],['厚度',p=>p.d+' mm'],['重量',p=>p.g+' g'],
+  ['宽度',p=>dimensions(p).w+' mm'],['高度',p=>dimensions(p).h+' mm'],['厚度',p=>dimensions(p).d+' mm'],['重量',p=>p.g+' g'],
   ['手柄布局',p=>p.layout],...switchFields.map(([name,key])=>[name,p=>p[key]]),['支持平台',p=>p.platforms.join(' / ')],['连接方式',p=>p.connections.join(' / ')]
 ];
 function showDetail(p) {
@@ -236,7 +250,7 @@ function showDetail(p) {
     <div class="swatches">${Object.entries(p.colors).map(([color,i])=>`<button data-color="${i}" aria-pressed="${i===p.image}">${color}</button>`).join('')}</div>
     <dl>${specs.map(([name,val])=>`<div><dt>${name}</dt><dd>${val(p)}</dd></div>`).join('')}</dl>
     ${p.reference?`<a class="source" target="_blank" rel="noopener noreferrer" href="${p.reference}">${p.source} ↗</a>`:''}
-    <p class="note">${fronts[p.id]?'默认配色使用提供的正视图，轮廓按原图提取。':'轮廓来自 AI 示意图。'}参数为参考值，非实测数据。</p>
+    <p class="note">${scanFor(p)?'三视图和宽高厚来自扫描模型。':fronts[p.id]?'默认配色使用提供的正视图，轮廓按原图提取。':'轮廓来自 AI 示意图。'}其他参数为参考值。</p>
     ${compareButton(p)}</div>`;
   modal.showModal();
 }
@@ -272,11 +286,23 @@ function outline(p,i,baseline,m) {
 let projection='front';
 const scans=load('scans',{});
 const pending=new Map();
-const scanFor=p=>scans[p.id]||publishedScans[p.id];
+// Older imports lack a front projection and used mirrored top/side axes.
+const scanFor=p=>scans[p.id]?.front?scans[p.id]:publishedScans[p.id];
+function dimensions(p){
+  const scan=scanFor(p);
+  if(!scan) return p;
+  return {w:+scan.front.w.toFixed(1),h:+scan.front.h.toFixed(1),d:+scan.top.h.toFixed(1)};
+}
+function viewSource(p){
+  if(scanFor(p)) return scans[p.id]?.front?'本机扫描':'3D 扫描';
+  if(projection!=='front') return '缺少扫描';
+  return fronts[p.id]?'正视图':'AI 示意图';
+}
 function scanPanel(items){
   const n=items.filter(scanFor).length;
   return `<div class="scan-panel">
     <strong>3D 扫描轮廓 · ${n} / ${items.length}</strong>
+    ${items.some(p=>scans[p.id]&&!scans[p.id].front)?'<p>旧版本地轮廓缺少正视数据，请重新导入原文件。当前优先显示网站提供的扫描。</p>':''}
     <p>导入 STL 或 OBJ 三角网格，每个文件不超过 64 MB。请先按毫米对齐模型，X 正向朝右，Y 正向朝肩键，Z 正向朝按键面。仅在本机保存轮廓，原文件不会上传。</p>
     ${items.map((p,i)=>{
       const scan=scanFor(p), loading=pending.has(p.id);
@@ -284,7 +310,7 @@ function scanPanel(items){
         <div><b style="color:${inks[i]}">${p.name}</b>
         <small>${loading?'正在生成轮廓…':scan?
           [scan.top.w,scan.side.w,scan.top.h].map(v=>v.toFixed(1)).join(' × ')+' mm · 宽 × 高 × 厚':'待导入扫描文件'}</small></div>
-        ${scans[p.id]?'<button data-discard="'+p.id+'">移除扫描</button>':''}
+        ${scans[p.id]?'<button data-discard="'+p.id+'">'+(publishedScans[p.id]?'恢复内置':'移除扫描')+'</button>':''}
         <button data-import="${p.id}" ${loading?'disabled':''}>${icon('plus')}${scan?'替换':'导入扫描'}</button>
         <input hidden type="file" accept=".obj,.stl" data-file="${p.id}">
       </div>`;
@@ -293,7 +319,7 @@ function scanPanel(items){
 function importMesh(id,file){
   if(!file||pending.has(id)) return;
   let worker;
-  try { worker=new Worker('mesh.js?v=2'); }
+  try { worker=new Worker('mesh.js?v=5'); }
   catch { toast('请通过网站访问以使用扫描导入'); return; }
   pending.set(id,worker);
   if(page==='compare') renderComparison();
@@ -305,6 +331,7 @@ function importMesh(id,file){
       scans[id]=result;
       save('scans',scans);
     }
+    renderLibrary();
     if(page==='compare') renderComparison();
   };
   worker.onmessage=e=>finish(e.data);
@@ -354,20 +381,23 @@ function renderComparison() {
       <a href="#browse" class="primary" data-action="choose">${icon('plus')}选择手柄</a></div>`;
     return;
   }
+  const count=items.filter(scanFor).length;
+  const canMark=projection==='front' && items.some(p=>frontShape(p).sticks.length);
   $('#comparison').innerHTML=head+`
     <div class="plot">
       <div class="projections">${tabs('projection',projection,{front:'正视图',top:'顶视图',side:'侧视图'})}
-        <span>${projection==='front'?'图片轮廓':'3D 扫描 · '+(projection==='top'?'从肩键方向观察':'从右侧观察')}</span></div>
+        <span>${projection==='front'?(count===items.length?'3D 扫描 · 从按键面观察':count?'扫描与图片轮廓':'图片轮廓'):'3D 扫描 · '+(projection==='top'?'从肩键方向观察':'从右侧观察')}</span></div>
       <div class="plot-tools">${tabs('mode',mode,{overlay:'叠加',split:'并排'})}
-        <label class="option" ${projection==='front'?'':'hidden'}><input type="checkbox" id="sticks" ${showSticks?'checked':''}>标记摇杆位置</label>
+        <label class="option" ${canMark?'':'hidden'}><input type="checkbox" id="sticks" ${showSticks?'checked':''}>标记摇杆位置</label>
         ${tabs('align',alignment,{center:'中心对齐',bottom:'底部对齐'})}</div>
       ${graph()}
-      <div class="legend">${items.map((p,i)=>`<span style="--ink:${inks[i]}">${p.name}
+      <div class="legend">${items.map((p,i)=>`<span style="--ink:${inks[i]}">${p.name}<small>${viewSource(p)}</small>
         <button data-remove="${p.id}" aria-label="移除 ${p.name}">${icon('close')}</button></span>`).join('')}
         ${items.length<3?'<a href="#browse" data-action="choose">'+icon('plus')+'添加手柄</a>':''}</div>
-      <p class="note">${projection==='front'?'每格 10 mm · 虚线圆标记摇杆中心。'+(items.every(p=>fronts[p.id])?'轮廓取自提供的正视图，以参考宽度等比缩放。':items.some(p=>fronts[p.id])?'原图轮廓与 AI 示意轮廓混合显示。':'轮廓来自 AI 示意图。')+'仅供外形参考。':'每格 10 mm · 仅显示已导入的扫描轮廓，按文件尺寸投影。下方参数表为型号参考值。'}</p>
+      <p class="note">每格 10 mm · ${projection==='front'?'有扫描时使用扫描正投影，缺少扫描时按图片和参考宽度绘制。':'仅显示有扫描数据的型号，按模型尺寸正投影。'}
+      ${canMark&&showSticks?'虚线圆标记已知的摇杆中心。':''}</p>
     </div>
-    ${projection!=='front'?scanPanel(items):''}
+    ${scanPanel(items)}
     <h2 class="spec-title">参数对比</h2>
     <div class="table-wrap"><table><thead><tr><th>手柄型号</th>${items.map((p,i)=>`<th style="color:${inks[i]}"><button data-detail="${p.id}">${p.name}</button></th>`).join('')}</tr></thead>
     <tbody>${specs.map(([name,val])=>`<tr><th>${name}</th>${items.map(p=>`<td>${val(p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -410,6 +440,7 @@ document.addEventListener('click',event=>{
   if(d.discard) {
     delete scans[d.discard];
     save('scans',scans);
+    renderLibrary();
     renderComparison();
   }
   if(d.align||d.mode||d.projection) {

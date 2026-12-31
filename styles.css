@@ -342,3 +342,4 @@ thead {background:var(--raised)}
   .scan-row [data-discard] {order:3}
   .scan-row [data-import] {margin-right:auto}
 }
+.legend small {font-weight:400;color:var(--muted);font-size:12px;white-space:nowrap}

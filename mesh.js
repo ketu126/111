@@ -31,12 +31,12 @@ function triangles(file,buffer,add) {
 
 // Orthographic union of triangles. Accumulate horizontal intervals at 0.25 mm
 // pitch using a difference array, then follow the exterior pixel boundary.
-function projection(mesh,lo,hi,axis,sign){
-  const width=hi[axis]-lo[axis],height=hi[2]-lo[2];
+function projection(mesh,lo,hi,axis,sign,vertical=2){
+  const width=hi[axis]-lo[axis],height=hi[vertical]-lo[vertical];
   const W=Math.ceil(width*4)+4,H=Math.ceil(height*4)+4;
   const mask=new Int32Array(W*H);
   const x=i=>2+4*(sign>0?mesh[i+axis]-lo[axis]:hi[axis]-mesh[i+axis]);
-  const y=i=>2+4*(hi[2]-mesh[i+2]);
+  const y=i=>2+4*(hi[vertical]-mesh[i+vertical]);
   let budget=1e8;
   for(let i=0;i<mesh.length;i+=9){
     const a=x(i),b=x(i+3),c=x(i+6),u=y(i),v=y(i+3),w=y(i+6);
@@ -105,6 +105,7 @@ onmessage=async ({data:file})=>{
     const [w,h,d]=hi.map((v,i)=>v-lo[i]);
     if(w<40||w>400||h<20||h>300||d<5||d>200) throw Error('尺寸超出手柄范围，请检查毫米单位与坐标轴');
     const mesh=values.subarray(0,n);
-    postMessage({top:projection(mesh,lo,hi,0,1),side:projection(mesh,lo,hi,1,-1)});
+    // Screen axes (right, up) for views from +Z, +Y, +X respectively.
+    postMessage({front:projection(mesh,lo,hi,0,1,1),top:projection(mesh,lo,hi,0,-1),side:projection(mesh,lo,hi,1,1)});
   }catch(e){postMessage({error:e.message});}
 };
