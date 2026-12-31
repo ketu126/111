@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>扫描文件分卷 · PadScope</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0e0f12;color:#f5f6f8;font:15px/1.65 system-ui,sans-serif;margin:0}
+main{width:min(92%,640px);margin:5vh auto}
+header,li,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{font-size:22px;font-weight:bold;margin-bottom:36px}
+header small{font-size:12px;color:#bcfa56;letter-spacing:.5px}
+h1{font-size:28px;margin:0}
+p,small{color:#afb4c0}
+#drop{background:#191a20;border:1px dashed #575b66;border-radius:14px;text-align:center;padding:30px 12px;margin:24px 0}
+#drop.over{border-color:#bcfa56}
+button,a{font:inherit;font-weight:600;cursor:pointer;border:0;border-radius:9px;padding:10px 16px;text-decoration:none;background:#bcfa56;color:#111510;white-space:nowrap}
+#drop small,li small{display:block;margin-top:6px}
+li{border-top:1px solid #30323b;padding:14px 0}
+ol{padding:0}
+li div,#filename{overflow-wrap:anywhere;min-width:0}
+li button,li a{font-size:14px;background:#272b31;color:#bcfa56}
+#status{color:#bcfa56}
+#status:empty{display:none}
+button:disabled{opacity:.5;cursor:wait}
+#filename{font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<header>PadScope <small>● 仅本机处理</small></header>
+<h1>扫描文件分卷</h1>
+<p>选择原始 ZIP、STL 或 OBJ 文件，按每卷 20 MiB 无损拆分。无需先解压，文件不会上传到服务器。</p>
+<section id="drop">
+<input type="file" id="file" hidden>
+<button id="choose">选择文件</button>
+<small>也可以将单个文件拖到这里</small>
+</section>
+<div id="filename"></div>
+<p id="status" role="status"></p>
+<ol id="list"></ol>
+<p>逐个保存所有分卷，将它们一起作为附件发回聊天。每卷都是独立的 ZIP，里面是一段原始数据。请保留原文件和分卷编号，无需自行解压或合并。</p>
+</main>
+<script>
+const byId=id=>document.getElementById(id);
+const size=20*1024*1024;
+const table=Uint32Array.from({length:256},(_,i)=>{
+  for(let j=0;j<8;j++) i=(i>>>1)^((i&1)?0xedb88320:0);
+  return i;
+});
+// One stored ZIP entry per part. The entry name carries the order even if
+// a messenger changes the outer filename.
+async function archive(chunk,name){
+  const bytes=new Uint8Array(await chunk.arrayBuffer());
+  let crc=-1;
+  for(let i=0;i<bytes.length;i++) crc=(crc>>>8)^table[(crc^bytes[i])&255];
+  crc=~crc;
+  const label=new TextEncoder().encode(name);
+  const local=new Uint8Array(30+label.length);
+  const l=new DataView(local.buffer);
+  l.setUint32(0,0x04034b50,true);
+  l.setUint16(4,20,true);
+  l.setUint16(6,0x800,true);
+  l.setUint16(12,0x21,true);
+  l.setUint32(14,crc,true);
+  l.setUint32(18,bytes.length,true);
+  l.setUint32(22,bytes.length,true);
+  l.setUint16(26,label.length,true);
+  local.set(label,30);
+  const central=new Uint8Array(46+label.length);
+  const c=new DataView(central.buffer);
+  c.setUint32(0,0x02014b50,true);
+  c.setUint16(4,20,true);
+  central.set(local.subarray(4,30),6);
+  central.set(label,46);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);
+  end.setUint16(8,1,true);
+  end.setUint16(10,1,true);
+  end.setUint32(12,central.length,true);
+  end.setUint32(16,local.length+bytes.length,true);
+  return new Blob([local,bytes,central,end],{type:'application/zip'});
+}
+const urls=[];
+let generation=0;
+async function split(file){
+  if(!file)return;
+  const run=++generation;
+  urls.splice(0).forEach(url=>URL.revokeObjectURL(url));
+  byId('list').replaceChildren();
+  byId('filename').textContent=file.name;
+  const status=byId('status');
+  if(!file.size){status.textContent='文件为空，请重新选择。';return;}
+  const count=Math.ceil(file.size/size);
+  if(count>500){status.textContent='文件超过 500 卷，请按型号分别处理。';return;}
+  const number=n=>String(n).padStart(3,'0');
+  const base=file.name.replace(/[\\/:*?"<>|]/g,'_');
+  try{
+    for(let i=0;i<count;i++){
+      status.textContent='正在生成第 '+(i+1)+' / '+count+' 卷…';
+      const part=base+'.part'+number(i+1)+'-of-'+number(count);
+      const chunk=file.slice(i*size,(i+1)*size);
+      const zip=await archive(chunk,part);
+      if(run!==generation)return;
+      const row=document.createElement('li'),info=document.createElement('div');
+      const sub=document.createElement('small'),link=document.createElement('a');
+      info.textContent='第 '+(i+1)+' 卷 · '+(zip.size/1048576).toFixed(2)+' MiB';
+      sub.textContent=part+'.zip';
+      link.download=part+'.zip';
+      link.href=URL.createObjectURL(zip);
+      urls.push(link.href);
+      link.textContent='下载';
+      link.onclick=()=>{link.textContent='再次下载'};
+      info.append(sub);row.append(info,link);byId('list').append(row);
+    }
+    status.textContent='共 '+count+' 卷，请逐个下载并发送全部分卷。';
+  }catch{
+    if(run===generation)status.textContent='读取失败，请选择已下载到本机的文件重试。';
+  }
+}
+byId('choose').onclick=()=>byId('file').click();
+byId('file').onchange=e=>{split(e.target.files[0]);e.target.value='';};
+const drop=byId('drop');
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{
+  e.preventDefault();drop.classList.remove('over');
+  if(e.dataTransfer.files.length===1)split(e.dataTransfer.files[0]);
+  else byId('status').textContent='请一次选择一个文件。';
+};
+</script>
+</body>
+</html>
