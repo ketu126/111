@@ -236,7 +236,7 @@ function showDetail(p) {
     <div class="swatches">${Object.entries(p.colors).map(([color,i])=>`<button data-color="${i}" aria-pressed="${i===p.image}">${color}</button>`).join('')}</div>
     <dl>${specs.map(([name,val])=>`<div><dt>${name}</dt><dd>${val(p)}</dd></div>`).join('')}</dl>
     ${p.reference?`<a class="source" target="_blank" rel="noopener noreferrer" href="${p.reference}">${p.source} ↗</a>`:''}
-    <p class="note">${fronts[p.id]?'产品图为 AI 示意，正视轮廓按提供的正视图描绘。':'轮廓来自 AI 示意图。'}参数为参考值，非实测数据。</p>
+    <p class="note">${fronts[p.id]?'默认配色使用提供的正视图，轮廓按原图提取。':'轮廓来自 AI 示意图。'}参数为参考值，非实测数据。</p>
     ${compareButton(p)}</div>`;
   modal.showModal();
 }
@@ -365,7 +365,7 @@ function renderComparison() {
       <div class="legend">${items.map((p,i)=>`<span style="--ink:${inks[i]}">${p.name}
         <button data-remove="${p.id}" aria-label="移除 ${p.name}">${icon('close')}</button></span>`).join('')}
         ${items.length<3?'<a href="#browse" data-action="choose">'+icon('plus')+'添加手柄</a>':''}</div>
-      <p class="note">${projection==='front'?'每格 10 mm · 虚线圆标记摇杆中心。'+(items.every(p=>fronts[p.id])?'轮廓按提供的正视图描绘，以参考宽度等比缩放。':items.some(p=>fronts[p.id])?'正视图描绘与 AI 示意轮廓混合显示。':'轮廓来自 AI 示意图。')+'仅供外形参考。':'每格 10 mm · 仅显示已导入的扫描轮廓，按文件尺寸投影。下方参数表为型号参考值。'}</p>
+      <p class="note">${projection==='front'?'每格 10 mm · 虚线圆标记摇杆中心。'+(items.every(p=>fronts[p.id])?'轮廓取自提供的正视图，以参考宽度等比缩放。':items.some(p=>fronts[p.id])?'原图轮廓与 AI 示意轮廓混合显示。':'轮廓来自 AI 示意图。')+'仅供外形参考。':'每格 10 mm · 仅显示已导入的扫描轮廓，按文件尺寸投影。下方参数表为型号参考值。'}</p>
     </div>
     ${projection!=='front'?scanPanel(items):''}
     <h2 class="spec-title">参数对比</h2>
