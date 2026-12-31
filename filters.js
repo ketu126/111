@@ -1,6 +1,6 @@
 // Shared by the public catalog and the editor. Only allow catalog properties.
 const coreFilters=[
-  ['手柄品牌','brand',['Sony','Microsoft','Nintendo','8BitDo']],
+  ['手柄品牌','brand',['Sony','Microsoft','Nintendo']],
   ['手柄布局','layout',['对称式','非对称式']],
   ...switchFields.map(([name,key])=>[name,key,[...new Set(pads.map(p=>p[key]))].sort((a,b)=>Number(a==='待确认')-Number(b==='待确认'))]),
   ['支持平台','platforms',['PC','PS5','PS4','Xbox','Switch','Android','iOS','GameCube']],

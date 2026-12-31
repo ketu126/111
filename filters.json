@@ -6,8 +6,7 @@
       "options": [
         "Sony",
         "Microsoft",
-        "Nintendo",
-        "8BitDo"
+        "Nintendo"
       ],
       "multi": false
     },
@@ -121,24 +120,6 @@
       ],
       "g": 287
     },
-    "2c": {
-      "brand": "8BitDo",
-      "layout": "非对称式",
-      "dpad": "待确认",
-      "action": "待确认",
-      "shoulder": "轻触开关",
-      "trigger": "霍尔线性",
-      "platforms": [
-        "PC",
-        "Android"
-      ],
-      "connections": [
-        "蓝牙",
-        "有线",
-        "2.4 GHz"
-      ],
-      "g": 200
-    },
     "pro": {
       "brand": "Nintendo",
       "layout": "非对称式",
@@ -174,25 +155,6 @@
         "有线"
       ],
       "g": 210
-    },
-    "pro2": {
-      "brand": "8BitDo",
-      "layout": "对称式",
-      "dpad": "待确认",
-      "action": "待确认",
-      "shoulder": "待确认",
-      "trigger": "待确认",
-      "platforms": [
-        "Switch",
-        "PC",
-        "Android",
-        "iOS"
-      ],
-      "connections": [
-        "蓝牙",
-        "有线"
-      ],
-      "g": 228
     },
     "elite": {
       "brand": "Microsoft",
@@ -246,25 +208,6 @@
         "有线"
       ],
       "g": 200
-    },
-    "sn30": {
-      "brand": "8BitDo",
-      "layout": "对称式",
-      "dpad": "待确认",
-      "action": "待确认",
-      "shoulder": "待确认",
-      "trigger": "待确认",
-      "platforms": [
-        "Switch",
-        "PC",
-        "Android",
-        "iOS"
-      ],
-      "connections": [
-        "蓝牙",
-        "有线"
-      ],
-      "g": 114
     }
   }
 }
